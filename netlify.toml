@@ -1,0 +1,25 @@
+# Redirection pour forcer HTTPS
+[[redirects]]
+  from = "http://www.orbis-solidarity.com/*"
+  to = "https://www.orbis-solidarity.com/:splat"
+  status = 301
+  force = true
+
+# Redirection pour les Single Page Applications (SPA)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Configuration des en-têtes HTTP
+[[headers]]
+  for = "/*"
+    [headers.values]
+    Access-Control-Allow-Origin = "*"
+
+# Redirection de votre sous-domaine Netlify vers votre domaine personnalisé
+[[redirects]]
+  from = "https://orbis-solidarity.netlify.app/*"
+  to = "https://www.orbis-solidarity.com/:splat"
+  status = 301
+  force = true
