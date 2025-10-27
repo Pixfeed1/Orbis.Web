@@ -253,12 +253,28 @@ async validateTokenWithBackend(accessToken, provider) {
       const graphResponse = await axios.get("https://graph.microsoft.com/v1.0/me", {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
+
+      // Try to get profile photo from Microsoft Graph
+      let photoUrl = '';
+      try {
+        const photoResponse = await axios.get("https://graph.microsoft.com/v1.0/me/photo/$value", {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          responseType: 'blob'
+        });
+        photoUrl = URL.createObjectURL(photoResponse.data);
+      } catch (photoError) {
+        console.log('No profile photo available for Microsoft user');
+      }
+
       userData = {
         id: graphResponse.data.id,
         email: graphResponse.data.mail || graphResponse.data.userPrincipalName,
         name: graphResponse.data.displayName,
+        firstName: graphResponse.data.givenName || '',
+        lastName: graphResponse.data.surname || '',
+        picture: photoUrl,
       };
-    } 
+    }
     else if (provider === "google") {
       const googleResponse = await axios.get("https://www.googleapis.com/oauth2/v2/userinfo", {
         headers: { Authorization: `Bearer ${accessToken}` },
@@ -267,6 +283,9 @@ async validateTokenWithBackend(accessToken, provider) {
         id: googleResponse.data.id,
         email: googleResponse.data.email,
         name: googleResponse.data.name,
+        firstName: googleResponse.data.given_name || '',
+        lastName: googleResponse.data.family_name || '',
+        picture: googleResponse.data.picture || '',
       };
     }
     else if (provider === "apple") {
@@ -274,7 +293,10 @@ async validateTokenWithBackend(accessToken, provider) {
       userData = {
         id: decodedToken.sub,
         email: decodedToken.email,
-        name: decodedToken.name || `${decodedToken.given_name} ${decodedToken.family_name}`,
+        name: decodedToken.name || `${decodedToken.given_name || ''} ${decodedToken.family_name || ''}`.trim() || decodedToken.email.split('@')[0],
+        firstName: decodedToken.given_name || '',
+        lastName: decodedToken.family_name || '',
+        picture: '', // Apple doesn't provide profile pictures via OAuth
       };
     }
 
@@ -282,6 +304,9 @@ async validateTokenWithBackend(accessToken, provider) {
     formData.append("email", userData.email);
     formData.append("name", userData.name);
     formData.append("id", userData.id);
+    formData.append("firstName", userData.firstName);
+    formData.append("lastName", userData.lastName);
+    formData.append("picture", userData.picture);
 
     const response = await axios.post(`${this.ApiUrl}/api/v1/UserAuth/LoginSocial`, formData);
 
@@ -290,7 +315,7 @@ async validateTokenWithBackend(accessToken, provider) {
 
       const formattedUser = {
         ...user,
-        userId: user.Id ?? user.Id, 
+        userId: user.Id ?? user.Id,
       };
 
       this.$store.commit("setToken", { token, refreshToken });
@@ -306,12 +331,15 @@ async validateTokenWithBackend(accessToken, provider) {
     }
   } catch (error) {
     console.error("Error during token validation", error);
+    alert("Erreur lors de la connexion. Veuillez réessayer.");
   }
 },
 async appleClicked() {
   const clientId = 'com.login.orbis';
-  const redirectUri = 'https://orbis-solidarity.com/applecallback';
-  const authorizationUrl = `https://appleid.apple.com/auth/authorize?response_type=code&client_id=${clientId}&redirect_uri=${redirectUri}&scope=name%20email&response_mode=form_post`;
+  const redirectUri = encodeURIComponent('https://orbis-solidarity.com/applecallback');
+  const state = 'apple';
+  // Changed response_mode to 'query' instead of 'form_post' for client-side handling
+  const authorizationUrl = `https://appleid.apple.com/auth/authorize?response_type=code&client_id=${clientId}&redirect_uri=${redirectUri}&scope=name%20email&response_mode=query&state=${state}`;
 
   window.location.href = authorizationUrl;
 },
